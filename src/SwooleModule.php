@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BEAR\Swoole;
 
 use BEAR\QueryRepository\ServerContextInterface;
+use BEAR\Sunday\Extension\Server\ServerContextInterface as SundayServerContextInterface;
 use BEAR\RepositoryModule\Annotation\EtagPool;
 use BEAR\Resource\NamedParamMetasInterface;
 use BEAR\Resource\ResourceClient;
@@ -54,7 +55,8 @@ final class SwooleModule extends AbstractModule
         $this->bind(App::class);
         // Use Swoole-aware NamedParamMetas for web context parameters (must be installed before ResourceModule)
         $this->bind(NamedParamMetasInterface::class)->to(SwooleNamedParamMetas::class);
-        // Server context for BEAR.QueryRepository coroutine-safe operation
+        // Server context for BEAR.QueryRepository and BEAR.Sunday coroutine-safe operation
         $this->bind(ServerContextInterface::class)->to(SwooleServerContext::class);
+        $this->bind(SundayServerContextInterface::class)->to(SwooleServerContext::class);
     }
 }

@@ -7,6 +7,8 @@ namespace BEAR\Swoole;
 use BEAR\Resource\Module\ResourceModule;
 use BEAR\Resource\Module\ResourceObjectModule;
 use BEAR\Resource\ResourceInterface;
+use BEAR\Sunday\Extension\Server\ServerContextInterface;
+use BEAR\Sunday\Module\SundayModule;
 use BEAR\SwooleFake\Resource\Page\WebContext;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -271,6 +273,24 @@ class Psr7SwooleModuleTest extends TestCase
                 );
             }
         });
+    }
+
+    public function testSundayServerContextIsBoundToSwooleServerContext(): void
+    {
+        $module = new class extends AbstractModule {
+            protected function configure(): void
+            {
+                // SwooleModule must be installed first (Ray.Di uses first-wins for bindings)
+                $this->install(new SwooleModule());
+                $this->install(new SundayModule());
+                $this->install(new ResourceModule('BEAR\SwooleFake'));
+                $this->install(new ResourceObjectModule([WebContext::class]));
+            }
+        };
+
+        $context = (new Injector($module))->getInstance(ServerContextInterface::class);
+
+        $this->assertInstanceOf(SwooleServerContext::class, $context);
     }
 
     public function testWebContextParamIsolation(): void
