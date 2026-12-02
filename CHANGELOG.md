@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- `SwooleModule` binds BEAR.Sunday's `ServerContextInterface` to `SwooleServerContext`; requires bear/sunday 1.10.
+
 ## [0.9.0] - 2026-09-20
 
 ### Changed

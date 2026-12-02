@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace BEAR\Swoole;
 
-use BEAR\QueryRepository\ServerContextInterface;
+use BEAR\QueryRepository\ServerContextInterface as QueryRepositoryServerContextInterface;
+use BEAR\Sunday\Extension\Server\ServerContextInterface as SundayServerContextInterface;
 use Override;
 use Swoole\Http\Request;
 
@@ -15,7 +16,7 @@ use Swoole\Http\Request;
  * context instead of the $_SERVER superglobal, enabling thread-safe operation
  * in concurrent request processing.
  */
-final class SwooleServerContext implements ServerContextInterface
+final class SwooleServerContext implements SundayServerContextInterface, QueryRepositoryServerContextInterface
 {
     #[Override]
     public function get(string $key): string|null
