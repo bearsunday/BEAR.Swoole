@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - `SwooleModule` binds BEAR.Sunday's `ServerContextInterface` to `SwooleServerContext`; requires bear/sunday 1.10.
-- The server array built from a Swoole request (`ServerContextInterface`, PSR-7 server params, `$_SERVER` in `WebContextParam`) now matches PHP-FPM: `SERVER_PORT` and `REMOTE_PORT` are strings, and `PHP_AUTH_USER`, `PHP_AUTH_PW` and `PHP_AUTH_DIGEST` are derived from the `Authorization` header.
+- The server array built from a Swoole request (`ServerContextInterface`, PSR-7 server params, `$_SERVER` in `WebContextParam`) now matches PHP-FPM: `SERVER_PORT` and `REMOTE_PORT` are strings, and `PHP_AUTH_USER`, `PHP_AUTH_PW` and `PHP_AUTH_DIGEST` are derived from the `Authorization` header. Code that reads the ports as ints must cast them.
 
 ## [0.9.0] - 2026-09-20
 
