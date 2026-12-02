@@ -10,6 +10,7 @@ use BEAR\Resource\ResourceInterface;
 use BEAR\Sunday\Extension\Server\ServerContextInterface;
 use BEAR\Sunday\Module\SundayModule;
 use BEAR\SwooleFake\Resource\Page\WebContext;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -18,6 +19,9 @@ use Ray\Di\AbstractModule;
 use Ray\Di\Injector;
 use Swoole\Coroutine\WaitGroup;
 use Swoole\Http\Request;
+
+use function array_flip;
+use function array_intersect_key;
 
 class Psr7SwooleModuleTest extends TestCase
 {
@@ -61,6 +65,76 @@ class Psr7SwooleModuleTest extends TestCase
         $server = SwooleServerRequestConverter::toGlobals($request);
 
         $this->assertArrayNotHasKey('HTTP_RAW_POST_DATA', $server);
+    }
+
+    public function testToGlobalsGivesPortsAsStrings(): void
+    {
+        $request = new Request();
+        $request->server = ['server_port' => 8080, 'remote_port' => 51355, 'request_time' => 1700000000];
+
+        $server = SwooleServerRequestConverter::toGlobals($request);
+
+        $this->assertSame('8080', $server['SERVER_PORT']);
+        $this->assertSame('51355', $server['REMOTE_PORT']);
+        $this->assertSame(1700000000, $server['REQUEST_TIME']);
+    }
+
+    /**
+     * Expected values measured with `php -S` and php-cgi.
+     *
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function authorizationProvider(): array
+    {
+        return [
+            'basic' => ['Basic YWxpY2U6czNjcmV0', ['PHP_AUTH_USER' => 'alice', 'PHP_AUTH_PW' => 's3cret']],
+            'scheme is case-insensitive' => ['BASIC YWxpY2U6czNjcmV0', ['PHP_AUTH_USER' => 'alice', 'PHP_AUTH_PW' => 's3cret']],
+            'whitespace in credentials' => ['Basic   YWxp Y2U6czNjcmV0', ['PHP_AUTH_USER' => 'alice', 'PHP_AUTH_PW' => 's3cret']],
+            'password keeps later colons' => ['Basic YTpiOmM=', ['PHP_AUTH_USER' => 'a', 'PHP_AUTH_PW' => 'b:c']],
+            'empty user' => ['Basic OnB3', ['PHP_AUTH_USER' => '', 'PHP_AUTH_PW' => 'pw']],
+            'empty password' => ['Basic dTo=', ['PHP_AUTH_USER' => 'u']],
+            'empty user and password' => ['Basic Og==', ['PHP_AUTH_USER' => '']],
+            'no colon' => ['Basic YWxpY2U=', []],
+            'broken base64' => ['Basic !!!notbase64', []],
+            'no credentials' => ['Basic', []],
+            'digest' => ['digest username="bob", realm="r"', ['PHP_AUTH_DIGEST' => 'username="bob", realm="r"']],
+            'other scheme' => ['Bearer abc.def', []],
+        ];
+    }
+
+    /** @param array<string, string> $expected */
+    #[DataProvider('authorizationProvider')]
+    public function testToGlobalsDerivesPhpAuthValues(string $authorization, array $expected): void
+    {
+        $request = new Request();
+        $request->server = [];
+        $request->header = ['authorization' => $authorization];
+
+        $server = SwooleServerRequestConverter::toGlobals($request);
+
+        $actual = array_intersect_key($server, array_flip(['PHP_AUTH_USER', 'PHP_AUTH_PW', 'PHP_AUTH_DIGEST']));
+        $this->assertSame($expected, $actual);
+        $this->assertSame($authorization, $server['HTTP_AUTHORIZATION']);
+    }
+
+    public function testServerContextGivesPortAndAuthValues(): void
+    {
+        $values = [];
+        // Assert outside the coroutine: a failure thrown inside Co\run is fatal to the PHPUnit process.
+        /** @phpstan-ignore-next-line function.notFound */
+        \Co\run(static function () use (&$values): void {
+            $request = new Request();
+            $request->server = ['server_port' => 8080];
+            $request->header = ['authorization' => 'Basic YWxpY2U6czNjcmV0'];
+            SwooleRequestProvider::seed($request);
+
+            $context = new SwooleServerContext();
+            foreach (['SERVER_PORT', 'PHP_AUTH_USER', 'PHP_AUTH_PW'] as $key) {
+                $values[$key] = $context->get($key);
+            }
+        });
+
+        $this->assertSame(['SERVER_PORT' => '8080', 'PHP_AUTH_USER' => 'alice', 'PHP_AUTH_PW' => 's3cret'], $values);
     }
 
     public function testCreateFromSwooleWithHttps(): void
