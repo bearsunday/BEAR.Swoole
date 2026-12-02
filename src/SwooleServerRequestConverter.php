@@ -13,19 +13,29 @@ use Psr\Http\Message\UriInterface;
 use Swoole\Http\Request;
 
 use function array_change_key_case;
+use function base64_decode;
 use function explode;
 use function is_array;
+use function is_int;
 use function is_scalar;
 use function is_string;
 use function parse_url;
 use function str_contains;
 use function str_replace;
+use function strlen;
+use function strncasecmp;
+use function substr;
 
 use const CASE_UPPER;
 use const PHP_URL_PATH;
 
+/** @SuppressWarnings(PHPMD.ExcessiveClassComplexity) */
 final readonly class SwooleServerRequestConverter
 {
+    private const PORT_KEYS = ['SERVER_PORT', 'REMOTE_PORT'];
+    private const BASIC_PREFIX = 'Basic ';
+    private const DIGEST_PREFIX = 'Digest ';
+
     public function __construct(
         private ServerRequestFactoryInterface $serverRequestFactory,
         private UriFactoryInterface $uriFactory,
@@ -87,7 +97,7 @@ final readonly class SwooleServerRequestConverter
      */
     public static function toGlobals(Request $request): array
     {
-        $server = array_change_key_case($request->server ?? [], CASE_UPPER);
+        $server = self::stringifyPorts(array_change_key_case($request->server ?? [], CASE_UPPER));
         foreach ($request->header ?? [] as $name => $value) {
             $key = 'HTTP_' . str_replace('-', '_', strtoupper((string) $name));
             if ($name === 'content-type') {
@@ -107,6 +117,64 @@ final readonly class SwooleServerRequestConverter
         $rawContent = $request->rawContent();
         if (is_string($rawContent) && $rawContent !== '') {
             $server['HTTP_RAW_POST_DATA'] = $rawContent;
+        }
+
+        return self::addAuthValues($server);
+    }
+
+    /**
+     * PHP fills these as strings; Swoole gives ints.
+     *
+     * @param array<string, mixed> $server
+     *
+     * @return array<string, mixed>
+     */
+    private static function stringifyPorts(array $server): array
+    {
+        foreach (self::PORT_KEYS as $key) {
+            if (is_int($server[$key] ?? null)) {
+                $server[$key] = (string) $server[$key];
+            }
+        }
+
+        return $server;
+    }
+
+    /**
+     * Derive PHP_AUTH_* from the Authorization header as PHP does; Swoole leaves them out.
+     *
+     * @param array<string, mixed> $server
+     *
+     * @return array<string, mixed>
+     */
+    private static function addAuthValues(array $server): array
+    {
+        $authorization = $server['HTTP_AUTHORIZATION'] ?? null;
+        if (! is_string($authorization)) {
+            return $server;
+        }
+
+        if (strncasecmp($authorization, self::DIGEST_PREFIX, strlen(self::DIGEST_PREFIX)) === 0) {
+            $server['PHP_AUTH_DIGEST'] = substr($authorization, strlen(self::DIGEST_PREFIX));
+
+            return $server;
+        }
+
+        if (strncasecmp($authorization, self::BASIC_PREFIX, strlen(self::BASIC_PREFIX)) !== 0) {
+            return $server;
+        }
+
+        // Non-strict decoding, as PHP does: whitespace inside the credentials is skipped.
+        $credentials = base64_decode(substr($authorization, strlen(self::BASIC_PREFIX)));
+        if (! str_contains($credentials, ':')) {
+            return $server;
+        }
+
+        [$user, $password] = explode(':', $credentials, 2);
+        $server['PHP_AUTH_USER'] = $user;
+        // PHP leaves PHP_AUTH_PW unset for an empty password.
+        if ($password !== '') {
+            $server['PHP_AUTH_PW'] = $password;
         }
 
         return $server;
