@@ -6,7 +6,6 @@ namespace BEAR\Swoole;
 
 use BEAR\QueryRepository\ServerContextInterface;
 use BEAR\Sunday\Extension\Server\ServerContextInterface as SundayServerContextInterface;
-use BEAR\RepositoryModule\Annotation\EtagPool;
 use BEAR\Resource\NamedParamMetasInterface;
 use BEAR\Resource\ResourceClient;
 use BEAR\Resource\ResourceInterface;
@@ -35,7 +34,6 @@ final class SwooleModule extends AbstractModule
         $this->install(new \Ray\HttpMessage\Psr7Module());
         $this->bind()->annotatedWith('cache_namespace')->toInstance('');
         $this->bind(CacheItemPoolInterface::class)->annotatedWith(Shared::class)->toProvider(CacheProvider::class)->in(Scope::SINGLETON);
-        $this->bind(CacheItemPoolInterface::class)->annotatedWith(EtagPool::class)->toProvider(CacheProvider::class)->in(Scope::SINGLETON);
         $this->bind(HttpCacheInterface::class)->to(HttpCache::class);
         // PSR-17 factories for SwooleServerRequestConverter
         $this->bind(Psr17Factory::class)->in(Scope::SINGLETON);

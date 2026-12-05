@@ -7,7 +7,6 @@ namespace BEAR\Swoole;
 use ArrayObject;
 use BEAR\QueryRepository\ResourceStorageInterface;
 use Override;
-use Psr\Cache\InvalidArgumentException;
 use Swoole\Coroutine;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
@@ -30,13 +29,7 @@ final readonly class HttpCache implements HttpCacheInterface
             return false;
         }
 
-        try {
-            return $this->storage->hasEtag($etag);
-        } catch (InvalidArgumentException) {
-            // RFC 9110 ETags (e.g. W/"abc") contain PSR-6 reserved characters;
-            // an ETag the pool cannot express is simply not a cache hit.
-            return false;
-        }
+        return $this->storage->validatedEntry($etag) !== null;
     }
 
     private function getIfNoneMatch(): ?string

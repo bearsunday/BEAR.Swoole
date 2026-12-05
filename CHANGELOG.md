@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - `SwooleModule` binds BEAR.Sunday's `ServerContextInterface` to `SwooleServerContext`; requires bear/sunday 1.10.
+- Requires `bear/query-repository` 1.21 or later: `If-None-Match` is answered with its `ResourceStorageInterface::validatedEntry()`.
 
 ## [0.9.0] - 2026-09-20
 
